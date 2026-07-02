@@ -1,0 +1,304 @@
+import textwrap
+
+def menu():
+    texto = """
+    ==========BANCO==========
+    1 Abrir conta
+    2 Acessar conta
+    0 sair
+
+    => """
+    return input(textwrap.dedent(texto)).strip()
+
+def main():
+    banco = Banco()
+
+    while True:
+        opcao = menu()
+
+        if opcao == "1":
+            banco.abrir_conta()
+
+        elif opcao == "2":
+            banco.acessar_conta()
+
+            if banco.conta_ativa:
+                menu_conta(banco)
+            
+        elif opcao == "0":
+            break
+        else:
+            print("Opção inválida.")
+
+def menu_conta(banco):
+
+    while True:
+
+        print(f"""
+======== CONTA {banco.conta_ativa.numero} ========
+
+Titular : {banco.conta_ativa.usuario.nome}
+Tipo    : {type(banco.conta_ativa).__name__}
+Saldo   : R$ {banco.conta_ativa.saldo:.2f}
+
+1 Depositar
+2 Sacar
+3 Extrato
+0 Voltar
+
+=> """, end="")
+
+        opcao = input().strip()
+
+        if opcao == "1":
+            banco.depositar()
+
+        elif opcao == "2":
+            banco.sacar()
+
+        elif opcao == "3":
+            banco.extrato()
+
+        elif opcao == "0":
+            banco.conta_ativa = None
+            break
+
+        else:
+            print("Opção inválida.")
+
+def ler_int(mensagem):
+    while True:
+        try:
+            return int(input(mensagem))
+        except ValueError:
+            print("Digite um número inteiro válido.")
+
+def ler_float(mensagem):
+    while True:
+        try:
+            return float(input(mensagem))
+        except ValueError:
+            print("Digite um valor numérico válido.")
+
+def ler_cpf():
+    while True:
+        cpf = input("CPF: ").strip()
+
+        if len(cpf) == 11 and cpf.isdigit():
+            return cpf
+        
+        print("CPF inválido.")
+
+def ler_nome():
+    while True:
+        nome = input("Nome: ").strip()
+
+        if nome:
+            return nome
+
+        print("Nome não pode ficar vazio.")
+      
+class Banco:
+
+    def __init__(self):
+        self.usuarios = []
+        self.contas = []
+        self.proximo_numero = 1001
+        self.conta_ativa = None
+
+    def _buscar_usuario(self, cpf):
+        for usuario in self.usuarios:
+            if usuario.cpf == cpf:
+                return usuario
+        return None
+
+    def abrir_conta(self):
+
+        cpf = ler_cpf()
+
+        usuario = self._buscar_usuario(cpf)
+
+        if usuario is None:
+
+            print("\nNovo cliente!")
+
+            nome = ler_nome()
+
+            usuario = Usuario(cpf, nome)
+
+            self.usuarios.append(usuario)
+
+            print("Cliente cadastrado com sucesso!")
+        
+        print("\n===== ABRIR CONTA =====")
+        print("1 - Conta Corrente")
+        print("2 - Conta Poupança")
+        tipo = ler_int("Escolha.")
+
+        if tipo == 1:
+            conta = ContaCorrente(self.proximo_numero, usuario)
+        elif tipo == 2:
+            conta = ContaPoupanca(self.proximo_numero, usuario)
+        else:
+            print("Opção inválida. Conta não criada.")
+            return
+
+        self.contas.append(conta)
+        usuario.contas.append(conta)
+        self.proximo_numero += 1
+
+        print(f"Conta {conta.numero} criada para {usuario.nome}.")
+
+    
+    def acessar_conta(self):
+
+        cpf = ler_cpf()
+
+        usuario = self._buscar_usuario(cpf)
+
+        if usuario is None:
+            print("Cliente não encontrado.")
+            return 
+        
+        usuario.listar_contas()
+
+        numero = ler_int("Número da conta: ")
+
+        conta = usuario.selecionar_conta(numero)
+
+        if conta is None:
+            print("Conta não encontrado")
+            return
+        
+        self.conta_ativa = conta
+
+    def depositar(self):
+        if self.conta_ativa is None:
+            print("Nenhuma conta selecionada.")
+            return
+
+        valor = ler_float("Valor do depósito: ")
+        self.conta_ativa.depositar(valor)
+
+    def sacar(self):
+        if self.conta_ativa is None:
+            print("Nenhuma conta selecionada.")
+            return
+
+        valor = ler_float("Valor do saque: ")
+        self.conta_ativa.sacar(valor)
+
+    def extrato(self):
+        if self.conta_ativa is None:
+            print("Nenhuma conta selecionada.")
+            return
+
+        self.conta_ativa.exibir_extrato()
+    
+class Usuario:
+    def __init__(self, cpf, nome):
+        self.cpf = cpf
+        self.nome = nome
+        self.contas = []
+
+    def listar_contas(self):
+        if not self.contas:
+            print("Usuário não possui contas.")
+            return
+        
+        print(f"\nContas de {self.nome}")
+
+        for conta in self.contas:
+            tipo = type(conta).__name__.replace("Conta","")
+
+            print(
+                f"{conta.numero} | {tipo} | Saldo: R$ {conta.saldo:.2f}"
+            )
+
+    def selecionar_conta(self, numero):
+        for conta in self.contas:
+            if conta.numero == numero:
+                return conta
+            
+        return None
+
+class Conta:
+    def __init__(self, numero, usuario):
+        self.numero = numero
+        self.usuario = usuario
+        self.saldo = 0
+        self.extrato = []
+        self.saques = 0
+
+    def depositar(self, valor):
+        if valor <= 0:
+            print("Valor inválido.")
+            return
+
+        self.saldo += valor
+        self.extrato.append(f"Depósito: R$ {valor:.2f}")
+
+        print("Depósito realizado com sucesso.")
+
+    def sacar(self, valor):
+        if valor <= 0:
+            print("Valor inválido.")
+            return
+
+        if valor > self.saldo:
+            print("Saldo insuficiente.")
+            return
+
+        self.saldo -= valor
+        self.saques += 1
+        self.extrato.append(f"Saque: R$ {valor:.2f}")
+
+        print("Saque realizado com sucesso.")
+
+    def exibir_extrato(self):
+        print(f"\n=== Extrato da conta {self.numero} ({self.usuario.nome}) ===")
+
+        if not self.extrato:
+            print("Não foram realizadas movimentações.")
+        else:
+            for movimento in self.extrato:
+                print(movimento)
+
+        print(f"\nSaldo atual: R$ {self.saldo:.2f}")
+        print("=" * 40)
+
+class ContaCorrente(Conta):
+    def __init__(self, numero, usuario):
+        super().__init__(numero, usuario)
+        self.saques = 0
+        self.limite_saques = 3
+        self.limite_por_saque = 500
+
+    def sacar(self, valor):
+        if valor <= 0:
+            print("Valor invalido")
+            return
+
+        if self.saques >= self.limite_saques:
+            print("Limite de saques atingido")
+            return
+        
+        if valor > self.limite_por_saque:
+            print(f"Limite por saque é no máximo de R$ {self.limite_por_saque:.2f}")
+            return
+        
+        if valor > self.saldo:
+            print("Saldo insuficiente.")
+            return
+        
+        self.saldo -= valor
+        self.saques += 1
+        self.extrato.append(f"Saque: R$ {valor:.2f}")
+
+        print("Saque realizado com sucesso")
+
+class ContaPoupanca(Conta):
+    def __init__(self, numero, usuario):
+        super().__init__(numero, usuario)
+
+main()
